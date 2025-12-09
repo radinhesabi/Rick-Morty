@@ -1,31 +1,16 @@
-import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
-import { useState } from "react";
-import Loader from "./Loader";
+import { EyeIcon } from "@heroicons/react/24/outline";
+import { EyeSlashIcon } from "@heroicons/react/24/outline";
 
-function CharacterList({
-  selectedId,
-  characters,
-  isLoading,
-  onSelectCharacter,
-}) {
-  if (isLoading)
-    return (
-      <div className="characters-list">
-        <Loader />
-      </div>
-    );
-
+function CharacterList({ characters, selectCharacter, selectedCharacter }) {
   return (
     <div className="characters-list">
-      {characters.map((item) => (
-        <Character key={item.id} item={item}>
-          <button
-            className="icon red"
-            onClick={() => onSelectCharacter(item.id)}
-          >
-            {selectedId === item.id ? <EyeSlashIcon /> : <EyeIcon />}
-          </button>
-        </Character>
+      {characters.map((character) => (
+        <Character
+          key={character.id}
+          item={character}
+          selectCharacter={selectCharacter}
+          selectedCharacter={selectedCharacter}
+        />
       ))}
     </div>
   );
@@ -33,38 +18,50 @@ function CharacterList({
 
 export default CharacterList;
 
-export function Character({ item, children }) {
+function Character({ item, selectCharacter, selectedCharacter, children }) {
   return (
     <div className="list__item">
       <img src={item.image} alt={item.name} />
-      <CharaterName item={item} />
+      <CharacterName character={item} />
       <CharacterInfo item={item} />
-      {children}
+      {!children ? (
+        <button
+          className="icon red"
+          onClick={() => {
+            selectCharacter(item.id);
+          }}
+        >
+          {!selectedCharacter ? (
+            <EyeIcon />
+          ) : item.id !== selectedCharacter.id ? (
+            <EyeIcon />
+          ) : (
+            <EyeSlashIcon />
+          )}
+        </button>
+      ) : (
+        children
+      )}
     </div>
   );
 }
-
-function CharaterName({ item }) {
+function CharacterName({ character }) {
   return (
     <h3 className="name">
-      <span>{item.gender === "Male" ? "👱🏻‍♂️" : "👩🏻‍🦳"}</span>
-      <span> {item.name}</span>
+      <span>{character.gender === "Male" ? "👨" : "👩"}</span>
+      <span> {character.name}</span>
     </h3>
   );
 }
-
 function CharacterInfo({ item }) {
   return (
     <div className="list-item__info info">
-      <span className={`status ${item.status === "Dead" ? "red" : ""}`}></span>
-      <span> {item.status} </span>
+      <span
+        className={`status ${item.status === "Dead" ? "red" : "green"}`}
+      ></span>
+      <span> {item.status}</span>
       <span> - {item.species}</span>
     </div>
   );
 }
-
-// render logic : => pure render logic !!!
-// do not perform network req.
-// do not create time
-// do not access DOM API ...
-// do not mutate object, state, props !
+export { Character };

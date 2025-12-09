@@ -1,109 +1,144 @@
-import { useEffect, useState } from "react";
 import "./App.css";
-import CharacterDetail from "./components/CharacterDetail";
+import Navbar from "./components/Navbar";
 import CharacterList from "./components/CharacterList";
-import Navbar, { Favourites, Search, SearchResult } from "./components/Navbar";
-import { Toaster, toast } from "react-hot-toast";
+import CharacterDetail from "./components/CharacterDetail";
+import Modal from "./components/Modal";
+import { Character } from "./components/CharacterList";
+import { TrashIcon } from "@heroicons/react/24/outline";
+import { useEffect, useState } from "react";
 import axios from "axios";
+import toast, { Toaster } from "react-hot-toast";
+import { h2 } from "framer-motion/client";
 
 function App() {
   const [characters, setCharacters] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState(null);
+  const [searchValue, setSearchValue] = useState("");
+  const [selectedCharacter, setCharacter] = useState(null);
   const [favourites, setFavourites] = useState(
-    () => JSON.parse(localStorage.getItem("FAVOURITES")) || []
+    JSON.parse(localStorage.getItem("favs")) || []
   );
-  const [count, setCount] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
 
+  const selectCharacter = (id) => {
+    const selectedC = characters.find((c) => c.id === id);
+    setCharacter(
+      !selectedCharacter
+        ? selectedC
+        : selectedCharacter.id === id
+        ? null
+        : selectedC
+    );
+  };
+  const addToFavourites = (id) => {
+    if (favourites.includes(id)) {
+      setFavourites((fs) => fs.filter((f) => f !== id));
+    } else {
+      setFavourites((fs) => [...fs, id]);
+    }
+  };
+  const deleteFavourite = (id) => {
+    if (favourites.includes(id)) {
+      setFavourites((favs) => favs.filter((i) => i !== id));
+    } else {
+      return;
+    }
+  };
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
-    async function fetchData() {
+
+    const loadData = async () => {
       try {
-        setIsLoading(true);
-        const { data } = await axios.get(
-          `https://rickandmortyapi.com/api/character/?name=${query}`,
-          { signal }
-        );
-        setCharacters(data.results.slice(0, 5));
+        const apiReq =
+          (searchValue &&
+            `https://rickandmortyapi.com/api/character/?name=${searchValue}`) ||
+          "https://rickandmortyapi.com/api/character";
+        const fetchData = await toast.promise(axios.get(apiReq, { signal }), {
+          loading: "Searching...",
+          success: <b>Enjoy!</b>,
+          error: <b>Could not find any character.</b>,
+        });
+
+        setCharacters(fetchData.data.results);
       } catch (err) {
-        // fetch => err.name ==="AbortError"
-        // axios => axios.isCancel()
-        if (!axios.isCancel()) {
-          setCharacters([]);
-          toast.error(err.response.data.error);
-        }
-      } finally {
-        setIsLoading(false);
+        setCharacters([]);
       }
-    }
-
-    // if (query.length < 3) {
-    //   setCharacters([]);
-    //   return;
-    // }
-
-    fetchData();
+    };
+    loadData();
 
     return () => {
       controller.abort();
     };
-  }, [query]);
-
+  }, [searchValue]);
   useEffect(() => {
-    const interval = setInterval(() => setCount((c) => c + 1), 1000);
-
-    // return function(){}
-    return () => {
-      clearInterval(interval);
-    };
-  }, [count]);
-
-  useEffect(() => {
-    localStorage.setItem("FAVOURITES", JSON.stringify(favourites));
+    localStorage.setItem("favs", JSON.stringify(favourites));
   }, [favourites]);
 
-  // console.log(JSON.parse(localStorage.getItem("FAVOURITES")));
-
-  const handleSelectCharacter = (id) => {
-    setSelectedId((prevId) => (prevId === id ? null : id));
-  };
-
-  const handleAddFavourite = (char) => {
-    setFavourites((preFav) => [...preFav, char]);
-  };
-
-  const handleDeleteFavourite = (id) => {
-    setFavourites((preFav) => preFav.filter((fav) => fav.id !== id));
-  };
-
-  const isAddToFavourite = favourites.map((fav) => fav.id).includes(selectedId);
+  //
 
   return (
     <div className="app">
-      <Toaster />
-      <Navbar>
-        <Search query={query} setQuery={setQuery} />
-        <SearchResult numOfResult={characters.length} />
-        <Favourites
-          favourites={favourites}
-          onDeleteFavourite={handleDeleteFavourite}
+      <Modal isOpen={isOpen} setIsOpen={setIsOpen} title={"Favourites"}>
+        {(favourites &&
+          favourites.length > 0 &&
+          favourites.map((f) => {
+            const favouriteCharacter = characters.find((c) => c.id === f);
+            if (!favouriteCharacter) return null;
+            return (
+              <Character
+                item={favouriteCharacter}
+                selectedCharacter={selectedCharacter}
+                selectCharacter={selectCharacter}
+                key={favouriteCharacter.id}
+              >
+                <button
+                  className="icon red"
+                  onClick={() => {
+                    deleteFavourite(parseInt(f));
+                  }}
+                >
+                  <TrashIcon />
+                </button>
+              </Character>
+            );
+          })) || (
+          <h2
+            style={{
+              color: "#767d94ff",
+            }}
+          >
+            Nothing here!
+          </h2>
+        )}
+      </Modal>
+      <Navbar
+        searchResault={characters.length}
+        favourites={favourites.length}
+        setIsOpen={setIsOpen}
+      >
+        <input
+          onChange={(e) => {
+            setSearchValue(e.target.value);
+          }}
+          value={searchValue}
+          type="text"
+          className="text-field"
+          placeholder="search ..."
         />
       </Navbar>
       <Main>
         <CharacterList
-          selectedId={selectedId}
           characters={characters}
-          isLoading={isLoading}
-          onSelectCharacter={handleSelectCharacter}
+          selectCharacter={selectCharacter}
+          selectedCharacter={selectedCharacter}
         />
         <CharacterDetail
-          selectedId={selectedId}
-          onAddFavourite={handleAddFavourite}
-          isAddToFavourite={isAddToFavourite}
+          selectedCharacter={selectedCharacter}
+          addToFavourites={addToFavourites}
+          favourites={favourites}
         />
       </Main>
+      <Toaster />
     </div>
   );
 }

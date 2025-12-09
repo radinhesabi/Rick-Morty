@@ -24,6 +24,10 @@ button {
   background-color: transparent;
   cursor: pointer;
 }
+html,
+body {
+  overflow-x: hidden;
+}
 
 * {
   padding: 0;
@@ -78,9 +82,8 @@ button {
   width: 98%;
   min-height: 250px;
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  top: 35%;
+  left: 40%;
   background-color: var(--slate-900);
   padding: 1rem;
   border-radius: 1rem;
@@ -113,12 +116,4 @@ button {
   .modal {
     max-width: 30rem;
   }
-}
-
-.backdrop {
-  width: 100vw;
-  height: 100vh;
-  position: fixed;
-  inset: 0;
-  background-color: rgba(63, 69, 76, 0.8);
 }

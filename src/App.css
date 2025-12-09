@@ -126,7 +126,9 @@
 .status.red {
   background-color: var(--rose-600);
 }
-
+.status.gray {
+  background-color: #555555;
+}
 .character-detail {
   display: flex;
   flex-direction: column;
@@ -224,4 +226,27 @@
   .character-detail__info .actions {
     flex-direction: row;
   }
+}
+.modal-container {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 50;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(10px);
+}
+
+.modal {
+  position: relative;
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  z-index: 100;
 }

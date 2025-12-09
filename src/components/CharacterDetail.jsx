@@ -1,145 +1,183 @@
-import { ArrowUpCircleIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { ArrowUpCircleIcon } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Loader from "./Loader";
-import { toast } from "react-hot-toast";
+import toast from "react-hot-toast";
 
-function CharacterDetail({ selectedId, onAddFavourite, isAddToFavourite }) {
-  const [character, setCharacter] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [episodes, setEpisodes] = useState([]);
+function CharacterDetail({ selectedCharacter, addToFavourites, favourites }) {
+  const [characterData, setNewCharacterData] = useState(null);
+  const [characterEpisodes, setCharacterEpisodes] = useState([]);
+  const [rotate, setRotate] = useState(false);
+
+  const checkIsFavourite = selectedCharacter
+    ? favourites.some((f) => f === selectedCharacter.id)
+    : false;
+  
+  const changeSortEpisode = () => {
+    setCharacterEpisodes((episodes) => [...episodes].reverse());
+  };
 
   useEffect(() => {
-    async function fetchData() {
-      try {
-        setIsLoading(true);
-        const { data } = await axios.get(
-          `https://rickandmortyapi.com/api/character/${selectedId}`
-        );
-        setCharacter(data);
+    const controller = new AbortController();
+    const signal = controller.signal;
 
-        const episodesId = data.episode.map((e) => e.split("/").at(-1)); // [1, 2, 3]
-        const { data: episodeData } = await axios.get(
-          `https://rickandmortyapi.com/api/episode/${episodesId}`
+    async function loadDetails() {
+      if (!selectedCharacter) {
+        setNewCharacterData(null);
+        return;
+      }
+      const apiReq = `https://rickandmortyapi.com/api/character/${selectedCharacter.id}`;
+      try {
+        const data = await toast.promise(axios.get(apiReq, { signal }), {
+          loading: "Founding...",
+          success: <b>Character selected!</b>,
+          error: <b>Could not found.</b>,
+        });
+        const episodesData = await Promise.all(
+          data.data.episode.map(async (url) => {
+            try {
+              const res = await axios.get(url, { signal });
+              return res.data;
+            } catch (err) {
+              toast.error(err.message);
+              return null;
+            }
+          })
         );
-        setEpisodes([episodeData].flat().slice(0, 6));
-      } catch (error) {
-        toast.error(error.response.data.error);
-      } finally {
-        setIsLoading(false);
+        setCharacterEpisodes(episodesData);
+        setNewCharacterData(data.data);
+        console.log(data.data);
+      } catch (err) {
+        setNewCharacterData(null);
       }
     }
+    loadDetails();
 
-    if (selectedId) fetchData();
-  }, [selectedId]);
+    return () => {
+      controller.abort();
+    };
+  }, [selectedCharacter]);
+  useEffect(() => {
+    return () => {
+      setRotate(false);
+    };
+  }, [selectedCharacter]);
 
-  if (isLoading)
+  if (!characterData) {
     return (
-      <div style={{ flex: 1 }}>
-        <Loader />
-      </div>
+      <h2 style={{ color: "#91B6C7", padding: "0 100px 0 0" }}>
+        Please Select a character
+      </h2>
     );
-
-  if (!character || !selectedId)
-    return (
-      <div style={{ flex: 1, color: "var(--slate-300)" }}>
-        Please select a character.
-      </div>
-    );
-
+  }
   return (
     <div style={{ flex: 1 }}>
-      <CharacterSubInfo
-        onAddFavourite={onAddFavourite}
-        character={character}
-        isAddToFavourite={isAddToFavourite}
-      />
-      <EpisodeList episodes={episodes} />
+      <div className="character-detail">
+        <img
+          src={characterData.image}
+          alt={characterData.name}
+          className="character-detail__img"
+        />
+        <div className="character-detail__info">
+          <h3 className="name">
+            <span>{characterData.gender === "Male" ? "👨" : "👩"}</span>
+            <span>&nbsp;{characterData.name}</span>
+          </h3>
+          <div className="info">
+            <span
+              className={`status ${
+                characterData.status === "Dead" ? "red" : "green"
+              }`}
+            ></span>
+            <span>&nbsp;{characterData.status}</span>
+            <span> - &nbsp;{characterData.species}</span>
+          </div>
+          <div className="location">
+            <p>Last known location:</p>
+            <p>{characterData.location.name}</p>
+          </div>
+          <div className="actions">
+            <button
+              className="btn btn--primary"
+              onClick={() => {
+                addToFavourites(parseInt(selectedCharacter.id));
+                checkIsFavourite
+                  ? toast.error(
+                      `${selectedCharacter.name} has been removed from favourites`
+                    )
+                  : toast.success(
+                      `${selectedCharacter.name} has been added to favourites!`
+                    );
+              }}
+            >
+              {!checkIsFavourite
+                ? "Add to favourite"
+                : "remove from favourites"}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="character-episodes">
+        <div className="title">
+          <h2>List of Episodes:</h2>
+          <SortEpisodesBtn
+            changeSortEpisode={changeSortEpisode}
+            rotate={rotate}
+            setRotate={setRotate}
+          />
+        </div>
+        <ul>
+          {characterEpisodes.map((e, index) => (
+            <li key={e.id}>
+              <div className="">
+                {String(index + 1).padStart(2, "0")} {e.episode} :{" "}
+                <strong>{e.name}</strong>
+              </div>
+              <div className="badge badge--secondary">{e.air_date}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
+  );
+}
+
+function SortEpisodesBtn({ changeSortEpisode, rotate, setRotate }) {
+  return (
+    <button
+      onClick={() => {
+        const newRotate = !rotate;
+        setRotate((r) => !r);
+        changeSortEpisode();
+        toast((t) => (
+          <span>
+            has been sort by{"  "}
+            <b>{newRotate ? "Newest to oldest" : "Oldest to newest"}</b>
+            {"   "}
+            <button
+              onClick={() => {
+                toast.dismiss(t.id);
+                changeSortEpisode();
+                setRotate((r) => !r);
+              }}
+              style={{
+                padding: "4px 8px",
+                border: "1px solid #454343ff",
+                borderRadius: "5px",
+                margin: "0 0 0 2px",
+              }}
+            >
+              Undo
+            </button>
+          </span>
+        ));
+      }}
+    >
+      <ArrowUpCircleIcon
+        className="icon"
+        style={{ rotate: rotate ? "180deg" : "" }}
+      />
+    </button>
   );
 }
 
 export default CharacterDetail;
-
-function CharacterSubInfo({ character, isAddToFavourite, onAddFavourite }) {
-  return (
-    <div className="character-detail">
-      <img
-        src={character.image}
-        alt={character.name}
-        className="character-detail__img"
-      />
-      <div className="character-detail__info">
-        <h3 className="name">
-          <span>{character.gender === "Male" ? "👱🏻‍♂️" : "👩🏻‍🦳"}</span>
-          <span>&nbsp;{character.name}</span>
-        </h3>
-        <div className="info">
-          <span
-            className={`status ${character.status === "Dead" ? "red" : ""}`}
-          ></span>
-          <span>&nbsp;{character.status}</span>
-          <span> - &nbsp;{character.species}</span>
-        </div>
-        <div className="location">
-          <p>Last known location:</p>
-          <p>{character.location.name}</p>
-        </div>
-        <div className="actions">
-          {isAddToFavourite ? (
-            <p>Already Added To Favourites ✅</p>
-          ) : (
-            <button
-              onClick={() => onAddFavourite(character)}
-              className="btn btn--primary"
-            >
-              Add to Favourite
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EpisodeList({ episodes }) {
-  // true => earliest => asc
-  const [sortBy, setSortby] = useState(true);
-
-  let sortedEpisodes;
-
-  if (sortBy) {
-    sortedEpisodes = [...episodes].sort(
-      (a, b) => new Date(a.created) - new Date(b.created)
-    );
-  } else {
-    sortedEpisodes = [...episodes].sort(
-      (a, b) => new Date(b.created) - new Date(a.created)
-    );
-  }
-
-  return (
-    <div className="character-episodes">
-      <div className="title">
-        <h2>List of Episodes:</h2>
-        <button onClick={() => setSortby((is) => !is)}>
-          <ArrowUpCircleIcon
-            className="icon"
-            style={{ rotate: sortBy ? "0deg" : "180deg" }}
-          />
-        </button>
-      </div>
-      <ul>
-        {sortedEpisodes.map((item, index) => (
-          <li key={item.id}>
-            <div>
-              {String(index + 1).padStart(2, "0")} - {item.episode} :{" "}
-              <strong>{item.name}</strong>
-            </div>
-            <div className="badge badge--secondary">{item.air_date}</div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
